@@ -1,4 +1,4 @@
-"""LangChain retriever over the AlphaAI financial-news feed."""
+"""LangChain retriever over the AlphAI financial-news feed."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class AlphaAINewsRetriever(BaseRetriever):
     plus summary; ``metadata`` carries the enrichment (tickers, category,
     1-10 ``relevance_score``, source, url, publish time).
 
-    Requires an AlphaAI API key (free tier available, no card) — see
+    Requires an AlphAI API key (free tier available, no card) — see
     https://alphai.io/developers. The key is read from the ``ALPHAI_API_KEY``
     environment variable by default.
 
@@ -39,7 +39,7 @@ class AlphaAINewsRetriever(BaseRetriever):
 
     api_key: SecretStr = Field(
         default_factory=secret_from_env("ALPHAI_API_KEY", default=""),
-        description="AlphaAI API key; defaults to the ALPHAI_API_KEY env var.",
+        description="AlphAI API key; defaults to the ALPHAI_API_KEY env var.",
     )
     k: int = DEFAULT_MAX_RESULTS
     """Number of Documents to return."""

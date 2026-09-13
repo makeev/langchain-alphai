@@ -1,6 +1,6 @@
-"""LangChain tools over the AlphaAI financial-news API.
+"""LangChain tools over the AlphAI financial-news API.
 
-All tools authenticate with an AlphaAI API key (free tier available, no card)
+All tools authenticate with an AlphAI API key (free tier available, no card)
 — see https://alphai.io/developers. The key is read from the
 ``ALPHAI_API_KEY`` environment variable unless passed explicitly.
 """
@@ -35,11 +35,11 @@ _SYMBOL_DESCRIPTION = (
 
 
 class _AlphaAIBaseTool(BaseTool):
-    """Shared AlphaAI client plumbing; not a tool itself."""
+    """Shared AlphAI client plumbing; not a tool itself."""
 
     api_key: SecretStr = Field(
         default_factory=secret_from_env("ALPHAI_API_KEY", default=""),
-        description="AlphaAI API key; defaults to the ALPHAI_API_KEY env var.",
+        description="AlphAI API key; defaults to the ALPHAI_API_KEY env var.",
     )
     _client: Client | None = PrivateAttr(default=None)
 
@@ -76,7 +76,7 @@ class AlphaAINewsSearchInput(BaseModel):
 
 
 class AlphaAINewsSearch(_AlphaAIBaseTool):
-    """Tool that fetches AI-scored financial news from AlphaAI.
+    """Tool that fetches AI-scored financial news from AlphAI.
 
     Every article carries tickers, a category, and a 1-10 relevance score;
     results come newest first. Filters set on the instance are defaults and
@@ -92,7 +92,7 @@ class AlphaAINewsSearch(_AlphaAIBaseTool):
 
     name: str = "alphai_news_search"
     description: str = (
-        "Fetch recent financial news from AlphaAI's AI-scored feed, newest first. "
+        "Fetch recent financial news from AlphAI's AI-scored feed, newest first. "
         "Every article is tagged with tickers, a category, and a 1-10 market-relevance "
         "score. Filter by ticker symbol, category, and a minimum relevance floor. "
         "Use it for questions about recent news on a stock, a sector, or the market."
@@ -180,7 +180,7 @@ class AlphaAIInsiderNewsInput(BaseModel):
 
 
 class AlphaAIInsiderNews(_AlphaAIBaseTool):
-    """Tool that fetches SEC Form 4 insider-trading events from AlphaAI.
+    """Tool that fetches SEC Form 4 insider-trading events from AlphAI.
 
     Every result is one insider event (a filing's grouped buy/sell
     transactions) with a structured ``insider`` block: side, shares, average

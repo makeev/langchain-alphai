@@ -1,6 +1,6 @@
 """Convert alphai-sdk response models into JSON-friendly dicts and Documents.
 
-Every article on the AlphaAI feed already carries an AI enrichment layer
+Every article on the AlphAI feed already carries an AI enrichment layer
 (per-ticker impact analysis, a category, a 1-10 relevance score), so nothing
 here scores or interprets — it only maps SDK models into shapes LangChain
 tools and retrievers return.
