@@ -1,19 +1,16 @@
 # langchain-alphai
 
-LangChain tools and a retriever for [AlphAI](https://alphai.io) — AI-scored,
-ticker-linked financial news and SEC Form 4 insider events, built for AI agents
-and trading bots.
+Use [AlphAI](https://alphai.io/developers#langchain) to filter stock news by
+relevance, check sentiment for a specific ticker and read SEC Form 4 insider
+trades in LangChain. The tools work on their own or inside an agent.
 
-Every article on the AlphAI feed is enriched before you see it: per-ticker
-impact analysis, one of 14 categories, and a 1-10 market-relevance score. The
-components here fetch and filter that feed — no scraping, no scoring of your
-own.
-
-- `AlphaAINewsSearch` — the scored news feed with ticker / category / relevance filters
-- `AlphaAIInsiderNews` — SEC Form 4 insider events with a structured who-sold-what block
-- `AlphaAITickerSentiment` — 7-day bullish/neutral/bearish rollup for one ticker
-- `AlphaAIInsiderSummary` — 30-day insider buy/sell rollup for one ticker
-- `AlphaAINewsRetriever` — the feed as LangChain `Document`s for RAG pipelines
+| Component | Input | Result |
+|---|---|---|
+| `AlphaAINewsSearch` | `symbol`, `category`, `min_relevance` | Recent articles with a 1–10 relevance score and optional per-ticker sentiment |
+| `AlphaAIInsiderNews` | `symbol` | SEC Form 4 events with transaction details |
+| `AlphaAITickerSentiment` | `ticker` | Seven days of news sentiment |
+| `AlphaAIInsiderSummary` | `ticker` | 30 days of insider activity |
+| `AlphaAINewsRetriever` | Ticker string | LangChain documents with source links |
 
 ## Install
 
@@ -25,15 +22,54 @@ Requires Python 3.10+.
 
 ## Authentication
 
-Create an API key at [alphai.io/developers](https://alphai.io/developers) — the
-free tier works without a card. Export it as `ALPHAI_API_KEY`, or pass
-`api_key=...` to any component.
+[Create a free API key](https://alphai.io/account/api-keys) and set
+`ALPHAI_API_KEY` in your server environment before running the examples.
+Keep the key out of source control and browser code.
 
-```bash
-export ALPHAI_API_KEY="ak_live_..."
+## Read sentiment for one ticker
+
+One article can cover several companies. Its relevance score applies to the
+article, while each company can have a different sentiment label. This example
+requests up to five recent Sanofi articles and looks up SNY by symbol.
+It runs with the AlphAI key alone.
+
+```python
+import langchain_alphai as lc
+
+symbol = "SNY"
+news = lc.AlphaAINewsSearch(
+    include_analysis=True
+)
+items = news.invoke({
+    "symbol": symbol,
+    "min_relevance": 7,
+    "max_results": 5,
+})["results"]
+
+if not items:
+    print("No matching articles.")
+
+for item in items:
+    rows = item.get(
+        "ticker_analysis", []
+    )
+    labels = {
+        r["ticker"]: r["sentiment"]
+        for r in rows
+    }
+    score = item["relevance_score"]
+    print(score, labels.get(symbol))
+    print(item["title"], item["url"])
 ```
 
+A missing label prints `None`. In the [Insmed and Sanofi example](https://alphai.io/developers#scoring)
+one article scores 9/10, with positive sentiment for INSM and neutral sentiment
+for SNY. The live feed changes as new articles arrive.
+
 ## Use the tools in an agent
+
+The optional agent example also needs `pip install langchain langchain-anthropic`
+and an `ANTHROPIC_API_KEY` in the environment.
 
 ```python
 from langchain.agents import create_agent
@@ -58,7 +94,9 @@ agent = create_agent(
 agent.invoke({"messages": [("user", "Are NVDA insiders selling, and does the news explain why?")]})
 ```
 
-Each tool also works standalone:
+## Filter the feed by ticker
+
+You can override the default filters on each call.
 
 ```python
 from langchain_alphai import AlphaAINewsSearch
@@ -86,31 +124,69 @@ tool.invoke({"symbol": "NVDA", "max_results": 5})
 }
 ```
 
-Insider events add a structured `insider` block — side, shares, average price,
-total dollar value, who traded, and whether the sale was a pre-planned 10b5-1:
+## Read SEC Form 4 transactions
+
+The `insider` block includes the transaction date and the insider's name.
+A single filing can contain multiple trades grouped into one event.
 
 ```python
-from langchain_alphai import AlphaAIInsiderNews
+import langchain_alphai as lc
 
-AlphaAIInsiderNews().invoke({"symbol": "NVDA", "min_relevance": 7})
+filings = lc.AlphaAIInsiderNews()
+items = filings.invoke({
+    "symbol": "NVDA",
+    "max_results": 5,
+})
+
+for item in items["results"]:
+    trade = item.get("insider")
+    if trade:
+        print(trade["transaction_date"])
+        print(trade["insider_name"])
+        print(trade["side"], trade["shares"])
+        print(item["url"])
 ```
 
-On the insider feed the relevance score is deterministic from the event's
-summed dollar value, so `min_relevance` works as an "only large trades" dial.
+## Compare news sentiment and insider activity
+
+These two tools take a `ticker` argument. They summarize different time windows.
+
+```python
+import langchain_alphai as lc
+
+query = {"ticker": "NVDA"}
+
+# 7 days of news sentiment
+sentiment = lc.AlphaAITickerSentiment()
+news = sentiment.invoke(query)
+print("Bullish", news["bullish"])
+print("Neutral", news["neutral"])
+print("Bearish", news["bearish"])
+
+# 30 days of SEC Form 4 activity
+insiders = lc.AlphaAIInsiderSummary()
+trades = insiders.invoke(query)
+print("Buys", trades["buy_count"])
+print("Sales", trades["sell_count"])
+```
 
 ## Use the retriever for RAG
 
 The query is a ticker symbol (crypto uses `BTC-USD`, foreign listings the Yahoo
-suffix, e.g. `VOD.L`); an empty query returns the market-wide feed.
+suffix, e.g. `VOD.L`). An empty query returns the market-wide feed.
 
 ```python
-from langchain_alphai import AlphaAINewsRetriever
+import langchain_alphai as lc
 
-retriever = AlphaAINewsRetriever(min_relevance=7, k=5)
-docs = retriever.invoke("NVDA")
+retriever = lc.AlphaAINewsRetriever(
+    min_relevance=7, k=5
+)
 
-docs[0].page_content  # title + summary
-docs[0].metadata  # tickers, category, relevance_score, url, source, ...
+# The query is a ticker symbol.
+for doc in retriever.invoke("NVDA"):
+    print(doc.page_content)  # Title and summary
+    print(doc.metadata["relevance_score"])
+    print(doc.metadata["url"])
 ```
 
 ## Filters
@@ -121,29 +197,33 @@ docs[0].metadata  # tickers, category, relevance_score, url, source, ...
 | `category` | news tool, retriever | One of 14: `earnings`, `mergers_acquisitions`, `regulation`, `macro_economy`, `sector_analysis`, `market_movers`, `technology`, `commodities`, `crypto`, `ipo`, `geopolitics`, `insider`, `corporate_actions`, `other` |
 | `min_relevance` | news + insider tools, retriever | 1-10 floor; 7+ keeps only high-signal articles |
 | `collapse_stories` | news tool, retriever (constructor) | Collapse syndicated same-story coverage into one item |
-| `max_results` / `k` | all | Cap on returned items |
-| `include_analysis` | news tool (constructor) | Add per-ticker AI sentiment + impact summary to each result |
+| `max_results` / `k` | feed tools / retriever | Cap on returned items |
+| `include_analysis` | news tool (constructor) | Include per-ticker sentiment and impact summaries where available |
 
 ## Async
 
-Every tool implements `ainvoke`, and the retriever `_aget_relevant_documents`,
-over the SDK's native async client:
+In an async function, use `ainvoke` on any tool or the retriever.
 
 ```python
+from langchain_alphai import AlphaAINewsSearch
+
 await AlphaAINewsSearch().ainvoke({"symbol": "NVDA"})
 ```
 
 ## Rate limits
 
-Limits are per AlphAI account, two-layer (per-minute burst + per-day volume):
-Free 20/min · 100/day, Basic 60/min · 10,000/day, Pro 150/min · 100,000/day.
-News-archive depth is tiered too (30/90 days / full archive). The underlying
-[alphai-sdk](https://pypi.org/project/alphai-sdk/) retries 429s with backoff
-automatically.
+Both limits apply per account. The [Python SDK](https://pypi.org/project/alphai-sdk/)
+retries rate-limited requests with backoff.
+
+| Plan | Requests per minute | Requests per day | News archive |
+|---|---:|---:|---:|
+| Free | 20 | 100 | 30 days |
+| Basic | 60 | 10,000 | 90 days |
+| Pro | 150 | 100,000 | 180 days |
 
 ## Links
 
-- Developer guide: <https://alphai.io/developers>
+- [LangChain examples](https://alphai.io/developers#langchain)
 - API reference: <https://api.alphai.io/api/schema/>
 - MCP server (same feed, for MCP-speaking agents): <https://alphai.io/mcp>
 
