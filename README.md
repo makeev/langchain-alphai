@@ -37,26 +37,21 @@ It runs with the AlphAI key alone.
 import langchain_alphai as lc
 
 symbol = "SNY"
-news = lc.AlphaAINewsSearch(
-    include_analysis=True
-)
-items = news.invoke({
-    "symbol": symbol,
-    "min_relevance": 7,
-    "max_results": 5,
-})["results"]
+news = lc.AlphaAINewsSearch(include_analysis=True)
+items = news.invoke(
+    {
+        "symbol": symbol,
+        "min_relevance": 7,
+        "max_results": 5,
+    }
+)["results"]
 
 if not items:
     print("No matching articles.")
 
 for item in items:
-    rows = item.get(
-        "ticker_analysis", []
-    )
-    labels = {
-        r["ticker"]: r["sentiment"]
-        for r in rows
-    }
+    rows = item.get("ticker_analysis", [])
+    labels = {r["ticker"]: r["sentiment"] for r in rows}
     score = item["relevance_score"]
     print(score, labels.get(symbol))
     print(item["title"], item["url"])
@@ -133,10 +128,12 @@ A single filing can contain multiple trades grouped into one event.
 import langchain_alphai as lc
 
 filings = lc.AlphaAIInsiderNews()
-items = filings.invoke({
-    "symbol": "NVDA",
-    "max_results": 5,
-})
+items = filings.invoke(
+    {
+        "symbol": "NVDA",
+        "max_results": 5,
+    }
+)
 
 for item in items["results"]:
     trade = item.get("insider")
@@ -178,9 +175,7 @@ suffix, e.g. `VOD.L`). An empty query returns the market-wide feed.
 ```python
 import langchain_alphai as lc
 
-retriever = lc.AlphaAINewsRetriever(
-    min_relevance=7, k=5
-)
+retriever = lc.AlphaAINewsRetriever(min_relevance=7, k=5)
 
 # The query is a ticker symbol.
 for doc in retriever.invoke("NVDA"):
